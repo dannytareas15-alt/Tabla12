@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tabla</title>
+
+
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <!-- jsPDF for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- Firebase App (the core Firebase SDK) is always required and must be listed first -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <!-- If you enabled Analytics in your project, add the Firebase SDK for Analytics -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-analytics.js"></script>
+  <!-- Add Firebase products that you want to use -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+  <style>
+    :root {
+      --toolbar-bg: #217346;
+      --toolbar-hover: #1a5c38;
+      --sheet-tab-bg: #dce6f1;
+      --sheet-tab-active: #fff;
+      --border: #b0b0b0;
+      --header-bg: #e2efda;
+      --header2-bg: #d6e4f0;
+      --cell-height: 24px;
+      --font: 'Segoe UI', Calibri, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font);
+      background: #f0f0f0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ===== HOME SCREEN ===== */
+    #home-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: start;
+      padding-top: 60px;
+      height: 100vh;
+      background: #f5f5f5;
+      overflow-y: auto;
+    }
+
+    .home-title {
+      font-size: 32px;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 30px;
+    }
+
+    .create-book-btn {
+      background: #217346;
+      color: white;
+      border: none;
+      padding: 15px 30px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 5px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      transition: transform 0.1s;
+      margin-bottom: 40px;
+    }
+
+    .create-book-btn:active {
+      transform: scale(0.98);
+    }
+
+    .books-list {
+      width: 80%;
+      max-width: 800px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .book-item {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid #ddd;
+    }
+
+    .book-info {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ===== USER PROFILE / SYNC ===== */
+
+
+    .book-name {
+      font-size: 18px;
+      font-weight: bold;
+      color: #333;
+    }
+
+    .book-detail {
+      font-size: 14px;
+      color: #777;
+      margin-top: 4px;
+    }
+
+    .book-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .open-btn {
+      background: #217346;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+
+
+    .delete-btn {
+      background: #dc3545;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    /* ===== APP SCREEN ===== */
+    #app-screen {
+      display: none;
+      /* Hidden by default */
+      flex-direction: column;
+      height: 100%;
+    }
+
+
+    /* ===== TOOLBAR ===== */
+    #toolbar {
+      background: var(--toolbar-bg);
+      color: white;
+      display: flex;
+      align-items: center;
+      padding: 6px 10px;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 100;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+    }
+
+    #toolbar .app-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-right: 12px;
+      letter-spacing: 1px;
+    }
+
+    .tool-group {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.3);
+      padding-right: 8px;
+    }
+
+    .tool-group:last-child {
+      border-right: none;
+    }
+
+    .tb-btn {
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: white;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    .tb-btn:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .tb-btn.danger {
+      background: rgba(220, 53, 69, 0.8);
+      border-color: rgba(220, 53, 69, 1);
+    }
+
+    .tb-btn.danger:hover {
+      background: rgba(220, 53, 69, 1);
+    }
+
+    /* ===== MAIN LAYOUT ===== */
+    #main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    #sidebar {
+      width: 280px;
+      background: #f8f9fa;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .sidebar-header {
+      padding: 10px;
+      background: #e9ecef;
+      border-bottom: 1px solid var(--border);
+      font-weight: bold;
+      color: #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sheet-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .sheet-item {
+      padding: 10px 15px;
+      cursor: pointer;
+      border-bottom: 1px solid #e0e0e0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s;
+      color: #444;
+    }
+
+    .sheet-item:hover {
+      background: #e2e6ea;
+    }
+
+    .sheet-item.active {
+      background: #d1e7dd;
+      color: #0f5132;
+      border-left: 4px solid #198754;
+      font-weight: 500;
+    }
+
+    .sheet-item-icon {
+      font-size: 16px;
+    }
+
+    /* Content Area */
+    #content-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: white;
+    }
+
+    /* Meta Inputs */
+    #meta-inputs {
+      padding: 10px;
+      background: #f9f9f9;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 15px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .meta-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .meta-label {
+      font-weight: bold;
+      font-size: 13px;
+      color: #333;
+    }
+
+    .meta-input {
+      padding: 4px 8px;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      font-size: 13px;
+      width: 150px;
+    }
+
+    .meta-input.short {
+      width: 80px;
+    }
+
+    .meta-input.long {
+      width: 250px;
+    }
+
+    .meta-input.readonly-number {
+      background-color: #f0f0f0;
+      color: red;
+      font-weight: bold;
+      text-align: center;
+      width: 100px;
+      font-size: 14px;
+      cursor: not-allowed;
+    }
+
+    /* Grid Container */
+    #grid-container {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+    }
+
+    /* Table Styles */
+    #spreadsheet {
+      border-collapse: separate;
+      /* separate is needed for sticky to work properly in some cases, but collapse is cleaner. 
+         Let's try collapse with position sticky carefully. */
+      border-collapse: collapse;
+      table-layout: fixed;
+      background: white;
+    }
+
+    th,
+    td {
+      border: 1px solid #ccc;
+      padding: 0 4px;
+      font-size: 12px;
+      height: var(--cell-height);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    /* Headers */
+    th {
+      background: #f0f0f0;
+      font-weight: normal;
+      text-align: center;
+      color: #333;
+      position: relative;
+      user-select: none;
+    }
+
+    /* Sticky Headers */
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 1px 0 #999;
+    }
+
+    /* Row Numbers Sticky */
+    td.row-header {
+      position: sticky;
+      left: 0;
+      background: #f0f0f0;
+      text-align: center;
+      color: #777;
+      width: 40px;
+      z-index: 5;
+      border-right: 2px solid #aaa;
+      /* clearer separation */
+    }
+
+    /* Corner Header */
+    th.corner {
+      position: sticky;
+      top: 0;
+      left: 0;
+      z-index: 20;
+      background: #f0f0f0;
+      width: 40px;
+    }
+
+    /* Column Widths */
+    th.col-header {
+      min-width: 50px;
+      cursor: col-resize;
+      /* For future resize impl */
+    }
+
+    /* Selection Highlighting */
+    td.selected {
+      outline: 2px solid #217346;
+      outline-offset: -2px;
+      background-color: rgba(33, 115, 70, 0.05);
+      z-index: 2;
+    }
+
+    /* Editing Input */
+    td input.cell-editor {
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: 2px solid #217346;
+      font-family: inherit;
+      font-size: inherit;
+      padding: 0 4px;
+      background: white;
+    }
+
+    /* Print Styles */
+    @media print {
+
+      #home-screen,
+      #toolbar,
+      #sidebar,
+      #meta-inputs {
+        display: none !important;
+      }
+
+      #app-screen {
+        display: block !important;
+        height: auto !important;
+      }
+
+      #grid-container {
+        overflow: visible !important;
+        height: auto !important;
+      }
+
+      /* Reset table for print */
+      #spreadsheet {
+        width: 100% !important;
+        border-collapse: collapse !important;
+      }
+
+      td,
+      th {
+        border: 1px solid #000 !important;
+        color: #000 !important;
+        padding: 2px !important;
+        font-size: 10pt !important;
+      }
+
+      /* Re-create print header layout */
+      body::before {
+        content: "";
+        display: block;
+        height: 10px;
+      }
+
+      /* Hide rows not in print range (needs JS handling or CSS class) */
+
+      /* Page Header simulation */
+      /* Actually JS creates a print window, so this media query is just backup */
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ================= HOME SCREEN ================= -->
+  <div id="home-screen">
+    <div class="home-title">📚 Mis Libros</div>
+
+    <button class="create-book-btn" onclick="app.createNextBook()">+ Crear Siguiente Libro</button>
+
+    <div class="books-list" id="books-list">
+      <!-- Books will be rendered here -->
+      <div class="book-item">
+        <div class="book-info">
+          <div class="book-name">Libro 1</div>
+          <div class="book-detail">Serie 1000 - 0 Tarjetas</div>
+        </div>
+        <div class="book-actions">
+          <button class="open-btn">Abrir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= APP SCREEN ================= -->
+  <div id="app-screen">
+    <!-- Toolbar -->
+    <div id="toolbar">
+      <span class="app-title">Tabla</span>
+
+      <div class="tool-group">
+        <button class="tb-btn" onclick="app.showHomeScreen()" title="Volver al Inicio">
+          🏠 Inicio
+        </button>
+      </div>
+
+      <div class="tool-group">
+        <!-- Create Card -->
+        <button class="tb-btn" onclick="app.addNewSheet()">
+          <svg viewBox="0 0 24 24">
+            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+          </svg>
+          Nueva Tarjeta
+        </button>
+      </div>
+
+      <div class="tool-group">
+        <button class="tb-btn" onclick="app.zoom(-0.1)">-</button>
+        <span style="font-size: 12px; min-width: 40px; text-align: center" id="zoom-level">100%</span>
+        <button class="tb-btn" onclick="app.zoom(0.1)">+</button>
+      </div>
+
+      <div class="tool-group" style="margin-left: auto;">
+        <button class="tb-btn" onclick="app.exportXLSX()">
+          💾 Excel
+        </button>
+        <button class="tb-btn" onclick="app.exportPDF()">
+          📥 PDF
+        </button>
+        <button class="tb-btn" onclick="app.printSheet()">
+          🖨️ Imprimir
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Container -->
+    <div id="main-container">
+
+      <!-- Sidebar -->
+      <div id="sidebar">
+        <div class="sidebar-header">
+          <span id="current-book-label">Libro Actual</span>
+        </div>
+        <ul class="sheet-list" id="sheet-list">
+          <!-- Sheet Items -->
+        </ul>
+      </div>
+
+      <!-- Content Area -->
+      <div id="content-area">
+
+        <!-- Meta Fields -->
+        <div id="meta-inputs">
+          <div class="meta-group">
+            <label class="meta-label">Artículo:</label>
+            <input type="text" class="meta-input long" id="meta-articulo" onchange="app.saveMeta()">
+          </div>
+
+          <div class="meta-group">
+            <label class="meta-label">Tarjeta:</label>
+            <input type="text" class="meta-input" id="meta-tarjeta" onchange="app.saveMeta()">
+          </div>
+
+          <div class="meta-group">
+            <label class="meta-label">No.</label>
+            <input type="text" class="meta-input readonly-number" id="meta-numero" readonly title="Número automático">
+          </div>
+
+          <div class="meta-group" style="margin-left: auto; border-left: 1px solid #ddd; padding-left: 10px;">
+            <label class="meta-label">Imprimir Filas:</label>
+            <input type="number" class="meta-input short" id="print-from" placeholder="Desde" onchange="app.saveMeta()">
+            <span>-</span>
+            <input type="number" class="meta-input short" id="print-to" placeholder="Hasta" onchange="app.saveMeta()">
+          </div>
+        </div>
+
+        <!-- Grid -->
+        <div id="grid-container">
+          <table id="spreadsheet">
+            <thead>
+              <tr id="header-row">
+                <!-- Headers injected by JS -->
+              </tr>
+            </thead>
+            <tbody id="grid-body">
+              <!-- Rows injected by JS -->
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    // Constants
+    const DEFAULT_COLS = [
+      { label: "Fecha", width: 80 },
+      { label: "Procedencia / Destino", width: 220 },
+      { label: "Precio por Unidad", width: 100 },
+      { label: "Q/U", width: 50 },
+      { label: "Cantidad Comprada", width: 100 },
+      { label: "Q/U", width: 50 },
+      { label: "Valor", width: 100 },
+      { label: "Fecha", width: 80 },
+      { label: "Cantidad Salida", width: 100 },
+      { label: "Saldo", width: 80 },
+      { label: "Factura", width: 120 },
+      { label: "Vale", width: 120 },
+    ];
+    const DEFAULT_ROWS = 100;
+
+    class App {
+      constructor() {
+        // Initialize Firebase
+        const firebaseConfig = {
+          apiKey: "AIzaSyA5Sjk1lyZrMyj29MyW3tPovZ039YHXJCw",
+          authDomain: "tabla1-9fb49.firebaseapp.com",
+          databaseURL: "https://tabla1-9fb49-default-rtdb.firebaseio.com",
+          projectId: "tabla1-9fb49",
+          storageBucket: "tabla1-9fb49.firebasestorage.app",
+          messagingSenderId: "854307544481",
+          appId: "1:854307544481:web:ab9783d8300be6d1a9ffe0"
+        };
+
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        this.db = firebase.database();
+        this.isConnected = false;
+
+        this.state = {
+          books: [],
+          activeBookIndex: -1,
+          activeSheetIndex: -1,
+          zoom: 1.0,
+          selectedCell: { r: 0, c: 0 }
+        };
+        this.isEditing = false;
+
+        // Listen for connection status
+        this.db.ref(".info/connected").on("value", (snap) => {
+          this.isConnected = snap.val();
+          console.log("Conectado a Firebase:", this.isConnected);
+          this.updateSyncStatus();
+        });
+
+        // Start Auto-Sync
+        this.loadState();
+      }
+
+
+      init() {
+        window.addEventListener('keydown', (e) => this.handleGlobalKeydown(e));
+
+        if (this.state.activeBookIndex >= 0) {
+          this.showAppScreen();
+        } else {
+          this.showHomeScreen();
+        }
+      }
+
+      // ================= STATE MANAGEMENT =================
+      loadState() {
+        const saved = localStorage.getItem('tabla_nery_data');
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            this.state = { ...this.state, ...parsed };
+            this.migrateState();
+          } catch (e) { console.error(e); }
+        }
+
+        // Firebase Listener
+        this.db.ref('data').on('value', (snapshot) => {
+          const data = snapshot.val();
+          if (data) {
+            console.log("Recibido de Firebase", data);
+            // Merge or overwrite? Let's overwrite state from cloud to ensure sync
+            // But keep local UI state like zoom/selection if possible? 
+            // Ideally we sync 'books'.
+            if (data.books) {
+              this.state.books = data.books;
+              // If active book/sheet indices are out of bounds, reset them
+              if (this.state.activeBookIndex >= this.state.books.length) this.state.activeBookIndex = -1;
+              // Defer render to ensure UI updates
+              if (document.getElementById('app-screen').style.display !== 'none') {
+                this.renderSidebar();
+                this.renderGrid();
+              } else {
+                this.renderBookList();
+              }
+            }
+          } else {
+            // If cloud is empty but we have local data, upload it
+            if (this.state.books && this.state.books.length > 0) {
+              console.log("Nube vacía, subiendo datos locales...");
+              this.saveState();
+            }
+          }
+        });
+      }
+
+      migrateState() {
+        // Migrate: Ensure books have Ids and cards have 100 rows
+        this.state.books.forEach((book, idx) => {
+          if (book.id === undefined) {
+            book.id = idx; // Book 0 by default for old data if we want
+          }
+          if (!book.sheets) book.sheets = [];
+
+          book.sheets.forEach(card => {
+            if (!card.rows) card.rows = [];
+
+            // Ensure 6-digit padding for existing cards
+            if (card.number !== undefined) {
+              const formatted = card.number.toString().padStart(6, '0');
+              card.formattedNumber = formatted;
+              if (!card.meta) card.meta = {};
+              card.meta.numero = formatted;
+              if (card.name && card.name.startsWith("Tarjeta")) {
+                card.name = `Tarjeta ${formatted}`;
+              }
+            }
+
+            // Pad rows to DEFAULT_ROWS
+            while (card.rows.length < DEFAULT_ROWS) {
+              card.rows.push(Array(DEFAULT_COLS.length).fill(""));
+            }
+          });
+        });
+      }
+
+      saveState() {
+        // Local Save
+        localStorage.setItem('tabla_nery_data', JSON.stringify(this.state));
+
+        // Cloud Save
+        // We only save the 'books' array to avoid syncing UI state like 'zoom' or 'selectedCell' across devices
+        this.db.ref('data').set({
+          books: this.state.books,
+          lastUpdated: Date.now()
+        }).catch(err => console.error("Error saving to cloud", err));
+
+        this.updateSyncStatus();
+      }
+
+      updateSyncStatus() {
+        const toolbar = document.getElementById('toolbar');
+        if (!toolbar) return;
+
+        let indicator = document.getElementById('sync-indicator');
+        if (!indicator) {
+          indicator = document.createElement('div');
+          indicator.id = 'sync-indicator';
+          indicator.style.fontSize = '12px';
+          indicator.style.marginLeft = '10px';
+          indicator.style.padding = '4px 8px';
+          indicator.style.borderRadius = '4px';
+          toolbar.appendChild(indicator);
+        }
+
+        if (this.isConnected) {
+          indicator.textContent = "🟢 Online";
+          indicator.style.background = "rgba(25, 135, 84, 0.2)";
+          indicator.style.color = "#a2f0a5";
+        } else {
+          indicator.textContent = "🔴 Offline";
+          indicator.style.background = "rgba(220, 53, 69, 0.2)";
+          indicator.style.color = "#ffb3b3";
+        }
+      }
+
+
+      // ================= HOME SCREEN =================
+
+      showHomeScreen() {
+        document.getElementById('app-screen').style.display = 'none';
+        document.getElementById('home-screen').style.display = 'flex';
+        this.renderBookList();
+      }
+
+      showAppScreen() {
+        document.getElementById('home-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'flex';
+        this.renderSidebar();
+        this.renderGrid();
+      }
+
+      createNextBook() {
+        let maxId = -1; // Start below 0 so first is 0
+        this.state.books.forEach(b => {
+          const bid = (b.id !== undefined) ? b.id : 0;
+          if (bid > maxId) maxId = bid;
+        });
+        const nextId = maxId + 1;
+
+        const newBook = {
+          id: nextId,
+          name: `Libro ${nextId}`,
+          sheets: [] // Tarjetas
+        };
+
+        this.state.books.push(newBook);
+
+        // Auto open new book and create first card
+        this.state.activeBookIndex = this.state.books.length - 1;
+        this._createSheetForActiveBook();
+
+        this.saveState();
+        this.renderBookList();
+
+        // Notify
+        alert(`✅ Creado: Libro ${nextId} (Serie ${nextId * 1000})`);
+      }
+
+      renderBookList() {
+        const container = document.getElementById('books-list');
+        container.innerHTML = '';
+
+        if (this.state.books.length === 0) {
+          container.innerHTML = '<div style="text-align:center; color:#777;">No hay libros creados. Crea el primero.</div>';
+          return;
+        }
+
+        this.state.books.forEach((book, idx) => {
+          const bookId = (book.id !== undefined) ? book.id : idx;
+          const startSeries = bookId * 1000;
+          const endSeries = startSeries + 999;
+
+          const startFmt = startSeries.toString().padStart(6, '0');
+          const endFmt = endSeries.toString().padStart(6, '0');
+
+          const div = document.createElement('div');
+          div.className = 'book-item';
+          div.innerHTML = `
+                    <div class="book-info">
+                        <div class="book-name">📖 ${book.name}</div>
+                        <div class="book-detail">Serie ${startFmt} al ${endFmt} · ${book.sheets.length} Tarjetas</div>
+                    </div>
+                    <div class="book-actions">
+                        <button class="open-btn" onclick="app.openBook(${idx})">Abrir</button>
+                        <button class="delete-btn" onclick="app.deleteBook(${idx})" title="Borrar">🗑</button>
+                    </div>
+                `;
+          container.appendChild(div);
+        });
+      }
+
+      openBook(idx) {
+        this.state.activeBookIndex = idx;
+        // Activate first sheet if none active
+        if (this.state.books[idx].sheets.length > 0) {
+          this.state.activeSheetIndex = 0;
+        } else {
+          this.state.activeSheetIndex = -1;
+        }
+        this.saveState();
+        this.showAppScreen();
+      }
+
+      deleteBook(idx) {
+        if (confirm("¿Estás seguro de eliminar este libro y todas sus tarjetas?")) {
+          this.state.books.splice(idx, 1);
+          this.saveState();
+          this.renderBookList();
+        }
+      }
+
+      // ================= APP LOGIC =================
+      get activeBook() {
+        if (this.state.activeBookIndex >= 0 && this.state.activeBookIndex < this.state.books.length) {
+          return this.state.books[this.state.activeBookIndex];
+        }
+        return null;
+      }
+
+      get activeSheet() {
+        const book = this.activeBook;
+        if (book && this.state.activeSheetIndex >= 0 && this.state.activeSheetIndex < book.sheets.length) {
+          return book.sheets[this.state.activeSheetIndex];
+        }
+        return null;
+      }
+
+      addNewSheet() {
+        this._createSheetForActiveBook();
+        this.saveState();
+        this.renderSidebar();
+        this.renderGrid();
+      }
+
+      _createSheetForActiveBook() {
+        const book = this.activeBook;
+        if (!book) return;
+
+        // Use 0 if ID is missing
+        const bookId = (book.id !== undefined) ? book.id : 1;
+        const startSeries = bookId * 1000;
+
+        // 0-based index for 0-999 range
+        const nextIndex = book.sheets.length;
+        const cardNum = startSeries + nextIndex;
+
+        // Format to 6 digits (000000)
+        const formattedNum = cardNum.toString().padStart(6, '0');
+
+        const newSheet = {
+          name: `Tarjeta ${formattedNum}`,
+          number: cardNum,
+          formattedNumber: formattedNum,
+          rows: Array(DEFAULT_ROWS).fill().map(() => Array(DEFAULT_COLS.length).fill("")),
+          meta: {
+            articulo: "",
+            tarjeta: "",
+            numero: formattedNum
+          },
+          printFrom: "",
+          printTo: ""
+        };
+
+        book.sheets.push(newSheet);
+        this.state.activeSheetIndex = book.sheets.length - 1;
+      }
+
+      deleteSheet(idx, e) {
+        e.stopPropagation();
+        if (confirm("¿Eliminar esta tarjeta?")) {
+          const book = this.activeBook;
+          book.sheets.splice(idx, 1);
+          if (this.state.activeSheetIndex >= book.sheets.length) {
+            this.state.activeSheetIndex = Math.max(0, book.sheets.length - 1);
+          }
+          this.saveState();
+          this.renderSidebar();
+          this.renderGrid();
+        }
+      }
+
+      // ================= RENDERING APP =================
+      renderSidebar() {
+        const list = document.getElementById('sheet-list');
+        const label = document.getElementById('current-book-label');
+        const book = this.activeBook;
+
+        list.innerHTML = '';
+        if (!book) return;
+
+        label.textContent = `📖 ${book.name}`;
+
+        book.sheets.forEach((sheet, idx) => {
+          const li = document.createElement('li');
+          li.className = `sheet-item ${idx === this.state.activeSheetIndex ? 'active' : ''}`;
+          li.onclick = () => {
+            this.state.activeSheetIndex = idx;
+            this.saveState();
+            this.renderSidebar(); // refresh selection
+            this.renderGrid();
+          };
+
+          li.innerHTML = `
+                    <span class="sheet-item-icon">📄</span>
+                    <span style="flex:1">${sheet.name}</span>
+                    <span style="font-size:10px; cursor:pointer; color:#999;" onclick="app.deleteSheet(${idx}, event)">❌</span>
+                `;
+          list.appendChild(li);
+        });
+      }
+
+      renderGrid() {
+        const sheet = this.activeSheet;
+        const tbody = document.getElementById('grid-body');
+        const theadRow = document.getElementById('header-row');
+        const metaArticulo = document.getElementById('meta-articulo');
+        const metaTarjeta = document.getElementById('meta-tarjeta');
+        const metaNumero = document.getElementById('meta-numero');
+        const printFrom = document.getElementById('print-from');
+        const printTo = document.getElementById('print-to');
+
+        // 1. Meta Fields
+        if (sheet) {
+          metaArticulo.value = sheet.meta.articulo || "";
+          metaTarjeta.value = sheet.meta.tarjeta || "";
+          metaNumero.value = sheet.meta.numero || sheet.number || "";
+          printFrom.value = sheet.printFrom || "";
+          printTo.value = sheet.printTo || "";
+        } else {
+          metaArticulo.value = "";
+          metaTarjeta.value = "";
+          metaNumero.value = "";
+          printFrom.value = "";
+          printTo.value = "";
+          tbody.innerHTML = '';
+          return;
+        }
+
+        // 2. Headers
+        let headerHTML = '<th class="corner">#</th>';
+        DEFAULT_COLS.forEach(col => {
+          headerHTML += `<th class="col-header" style="width: ${col.width * this.state.zoom}px">${col.label}</th>`;
+        });
+        theadRow.innerHTML = headerHTML;
+
+        // 3. Rows
+        let rowsHTML = '';
+        sheet.rows.forEach((row, rIdx) => {
+          let rowHTML = `<tr><td class="row-header">${rIdx + 1}</td>`;
+          row.forEach((cellVal, cIdx) => {
+            const isSelected = this.state.selectedCell.r === rIdx && this.state.selectedCell.c === cIdx;
+            rowHTML += `<td onclick="app.selectCell(${rIdx}, ${cIdx})" 
+                            ondblclick="app.editCell(${rIdx}, ${cIdx})"
+                            class="${isSelected ? 'selected' : ''}" 
+                            id="cell-${rIdx}-${cIdx}">${cellVal || ''}</td>`;
+          });
+          rowHTML += '</tr>';
+          rowsHTML += rowHTML;
+        });
+        tbody.innerHTML = rowsHTML;
+
+        // Auto Scroll selected into view if render was triggered by nav
+        if (this._shouldScrollIntoView) {
+          const sel = document.querySelector('.selected');
+          if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          this._shouldScrollIntoView = false;
+        }
+
+        // Update zoom label
+        document.getElementById('zoom-level').textContent = Math.round(this.state.zoom * 100) + '%';
+      }
+
+      selectCell(r, c) {
+        this.state.selectedCell = { r, c };
+        this.renderGrid();
+      }
+
+      handleGlobalKeydown(e) {
+        // Don't intercept if focus is in a meta input or if already editing
+        if (this.isEditing) return;
+        if (['meta-articulo', 'meta-tarjeta', 'print-from', 'print-to'].includes(document.activeElement.id)) return;
+
+        const { r, c } = this.state.selectedCell;
+        const sheet = this.activeSheet;
+        if (!sheet) return;
+
+        const maxR = sheet.rows.length - 1;
+        const maxC = DEFAULT_COLS.length - 1;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.state.selectedCell.r = Math.min(maxR, r + 1);
+          this._shouldScrollIntoView = true;
+          this.renderGrid();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.state.selectedCell.r = Math.max(0, r - 1);
+          this._shouldScrollIntoView = true;
+          this.renderGrid();
+        } else if (e.key === 'ArrowRight' || e.key === 'Tab') {
+          e.preventDefault();
+          if (c < maxC) {
+            this.state.selectedCell.c++;
+          } else if (r < maxR) {
+            this.state.selectedCell.r++;
+            this.state.selectedCell.c = 0;
+          }
+          this._shouldScrollIntoView = true;
+          this.renderGrid();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          this.state.selectedCell.c = Math.max(0, c - 1);
+          this._shouldScrollIntoView = true;
+          this.renderGrid();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          this.editCell(r, c);
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+          // Clear cell
+          sheet.rows[r][c] = "";
+          this.saveState();
+          this.renderGrid();
+        } else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          // It's a character key, start editing immediately
+          e.preventDefault();
+          this.editCell(r, c, e.key);
+        }
+      }
+
+      saveMeta() {
+        const sheet = this.activeSheet;
+        if (!sheet) return;
+
+        sheet.meta.articulo = document.getElementById('meta-articulo').value;
+        sheet.meta.tarjeta = document.getElementById('meta-tarjeta').value;
+        // Numero is readonly, no need to read back
+
+        sheet.printFrom = document.getElementById('print-from').value;
+        sheet.printTo = document.getElementById('print-to').value;
+
+        this.saveState();
+      }
+
+      editCell(r, c, initialKey = null) {
+        const sheet = this.activeSheet;
+        if (!sheet) return;
+
+        const cell = document.getElementById(`cell-${r}-${c}`);
+        if (cell.querySelector('input')) return;
+
+        this.isEditing = true;
+        const val = initialKey !== null ? initialKey : sheet.rows[r][c];
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'cell-editor';
+        input.value = val;
+
+        input.onblur = () => this.commitEdit(r, c, input.value);
+        input.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            this.commitEdit(r, c, input.value, { down: true });
+          } else if (e.key === 'Tab') {
+            e.preventDefault();
+            this.commitEdit(r, c, input.value, { right: true });
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            this.commitEdit(r, c, input.value, { down: true });
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            this.commitEdit(r, c, input.value, { up: true });
+          } else if (e.key === 'ArrowRight') {
+            // Only move if at end of text (Excel behavior) OR just always move for "instant" feel
+            // For this app, let's always move to satisfy the user request for "easy movement"
+            e.preventDefault();
+            this.commitEdit(r, c, input.value, { right: true });
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            this.commitEdit(r, c, input.value, { left: true });
+          } else if (e.key === 'Escape') {
+            this.isEditing = false;
+            this.renderGrid();
+          }
+        };
+
+        cell.innerHTML = '';
+        cell.appendChild(input);
+        input.focus();
+
+        // If it's a type-to-edit, cursor is at the end. Otherwise select all.
+        if (initialKey === null) {
+          input.select();
+        }
+      }
+
+      commitEdit(r, c, val, move = {}) {
+        const sheet = this.activeSheet;
+        if (!sheet) {
+          this.isEditing = false;
+          return;
+        }
+
+        sheet.rows[r][c] = val;
+        this.isEditing = false;
+
+        if (move.down) {
+          this.state.selectedCell.r = Math.min(sheet.rows.length - 1, r + 1);
+          this._shouldScrollIntoView = true;
+        } else if (move.up) {
+          this.state.selectedCell.r = Math.max(0, r - 1);
+          this._shouldScrollIntoView = true;
+        } else if (move.right) {
+          if (c < DEFAULT_COLS.length - 1) {
+            this.state.selectedCell.c++;
+          } else if (r < sheet.rows.length - 1) {
+            this.state.selectedCell.r++;
+            this.state.selectedCell.c = 0;
+          }
+          this._shouldScrollIntoView = true;
+        } else if (move.left) {
+          this.state.selectedCell.c = Math.max(0, c - 1);
+          this._shouldScrollIntoView = true;
+        }
+
+        this.saveState();
+        this.renderGrid();
+      }
+
+      zoom(delta) {
+        this.state.zoom = Math.max(0.5, Math.min(2.0, this.state.zoom + delta));
+        this.renderGrid();
+      }
+
+      // ================= EXPORT & PRINT =================
+      exportXLSX() {
+        const sheet = this.activeSheet;
+        if (!sheet) return;
+
+        const wb = XLSX.utils.book_new();
+        const wsData = [];
+
+        // Styles
+        const titleStyle = {
+          font: { bold: true, sz: 16, color: { rgb: "FFFFFF" } },
+          fill: { fgColor: { rgb: "217346" } },
+          alignment: { horizontal: "center", vertical: "center" }
+        };
+        const headerStyle = {
+          font: { bold: true, color: { rgb: "FFFFFF" } },
+          fill: { fgColor: { rgb: "217346" } },
+          border: {
+            top: { style: "thin" }, bottom: { style: "thin" },
+            left: { style: "thin" }, right: { style: "thin" }
+          },
+          alignment: { horizontal: "center" }
+        };
+        const metaStyle = { font: { bold: true } };
+        const dataStyle = {
+          border: {
+            top: { style: "thin" }, bottom: { style: "thin" },
+            left: { style: "thin" }, right: { style: "thin" }
+          }
+        };
+
+        // 1. Title Row (Merged later)
+        wsData.push([{ v: "CONTROL DE EXISTENCIAS", s: titleStyle }]);
+        wsData.push([]);
+
+        // 2. Meta Info Rows
+        wsData.push([{ v: "Artículo:", s: metaStyle }, { v: sheet.meta.articulo }]);
+        wsData.push([{ v: "No. Tarjeta:", s: metaStyle }, { v: sheet.meta.tarjeta }]);
+        wsData.push([{ v: "No.:", s: metaStyle }, { v: sheet.meta.numero, s: { font: { color: { rgb: "FF0000" }, bold: true } } }]);
+        wsData.push([]);
+
+        // 3. Table Headers
+        const headers = DEFAULT_COLS.map(c => ({ v: c.label, s: headerStyle }));
+        wsData.push(headers);
+
+        // 4. Data Rows
+        sheet.rows.forEach(r => {
+          if (r.some(c => c && c.toString().trim() !== "")) {
+            wsData.push(r.map(cell => ({ v: cell, s: dataStyle })));
+          }
+        });
+
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+        // Configuration
+        ws['!merges'] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } } // Title across all columns
+        ];
+
+        ws['!cols'] = [
+          { wch: 12 }, { wch: 35 }, { wch: 15 }, { wch: 8 },
+          { wch: 18 }, { wch: 8 }, { wch: 15 }, { wch: 12 },
+          { wch: 15 }, { wch: 12 }, { wch: 15 }, { wch: 15 }
+        ];
+
+        XLSX.utils.book_append_sheet(wb, ws, "Tarjeta " + sheet.meta.numero);
+        XLSX.writeFile(wb, `Tarjeta_${sheet.meta.numero}.xlsx`);
+      }
+
+      exportPDF() {
+        const sheet = this.activeSheet;
+        if (!sheet) return;
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        // Title
+        doc.setFontSize(18);
+        doc.setTextColor(33, 115, 70); // Excel green
+        doc.text("CONTROL DE EXISTENCIAS", 148, 15, { align: 'center' });
+
+        // Meta Info
+        doc.setFontSize(11);
+        doc.setTextColor(0, 0, 0);
+        doc.text(`Artículo: ${sheet.meta.articulo}`, 14, 25);
+        doc.text(`No. Tarjeta: ${sheet.meta.tarjeta}`, 14, 31);
+        doc.text(`No.: ${sheet.meta.numero}`, 250, 31);
+
+        // Table
+        const head = [DEFAULT_COLS.map(c => c.label)];
+        const body = sheet.rows.filter(r => r.some(c => c && c.toString().trim() !== ""));
+
+        doc.autoTable({
+          startY: 38,
+          head: head,
+          body: body,
+          theme: 'grid',
+          headStyles: { fillColor: [33, 115, 70], textColor: 255 },
+          styles: { fontSize: 8, cellPadding: 2 },
+          columnStyles: {
+            1: { cellWidth: 40 }, // Procedencia
+          },
+          margin: { top: 38 }
+        });
+
+        doc.save(`Tarjeta_${sheet.meta.numero}.pdf`);
+      }
+
+      printSheet() {
+        const sheet = this.activeSheet;
+        if (!sheet) return;
+
+        const pFrom = parseInt(sheet.printFrom) || 1;
+        const pTo = parseInt(sheet.printTo) || sheet.rows.length;
+
+        // Build simple Print HTML in new window/iframe
+        const w = window.open('', '_blank');
+        let html = `
+            <html>
+            <head>
+                <title>Imprimir ${sheet.name}</title>
+                <style>
+                    body { font-family: sans-serif; padding: 20px; }
+                    .header { display: flex; gap: 20px; margin-bottom: 20px; font-weight: bold; border-bottom: 2px solid #555; padding-bottom: 10px; }
+                    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+                    th, td { border: 1px solid #999; padding: 4px; text-align: left; }
+                    th { background: #f0f0f0;  }
+                    .rn { color: #777; width: 30px; text-align: center; }
+                    @media print {
+                        .no-print { display: none; }
+                    }
+                </style>
+            </head>
+            <body>
+                 <div class="header">
+                    <span>Artículo: ${sheet.meta.articulo}</span>
+                    <span>No. Tarjeta: ${sheet.meta.tarjeta}</span>
+                    <span>No.: ${sheet.meta.numero}</span>
+                 </div>
+                 <table>
+                    <thead>
+                        <tr>
+                            <th class="rn">#</th>
+                            ${DEFAULT_COLS.map(c => `<th>${c.label}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+        sheet.rows.forEach((row, i) => {
+          const rNum = i + 1;
+          if (rNum < pFrom || rNum > pTo) return;
+          // Skip empty rows? Optional.
+          if (row.every(c => !c.trim())) return; // Un-comment to hide empty
+
+          html += `<tr><td class="rn">${rNum}</td>${row.map(c => `<td>${c}</td>`).join('')}</tr>`;
+        });
+
+        html += `
+                    </tbody>
+                 </table>
+                 <script>window.print();<\/script>
+            </body>
+            </html>
+            `;
+
+        w.document.write(html);
+        w.document.close();
+      }
+    }
+
+    // Initialize App
+    window.app = new App();
+    document.addEventListener('DOMContentLoaded', () => window.app.init());
+
+  </script>
+</body>
+
+</html>
